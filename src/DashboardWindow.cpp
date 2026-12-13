@@ -41,6 +41,12 @@ QToolButton {
 QToolButton:hover { background: #21262d; border-color: #30363d; color: #e6edf3; }
 QToolButton:disabled { color: #484f58; }
 QToolButton::menu-indicator { image: none; width: 0; }
+QToolButton#sortBtn {
+    color: #8b949e; background: transparent; border: 1px solid #30363d;
+    border-radius: 5px; font-size: 11px; padding: 2px 8px;
+}
+QToolButton#sortBtn:hover { color: #e6edf3; background: #21262d; }
+QToolButton#sortBtn:checked { color: #e6edf3; background: #21262d; border-color: #58a6ff; }
 QMenu { background: #161b22; color: #e6edf3; border: 1px solid #30363d; padding: 4px; }
 QMenu::item { padding: 5px 20px 5px 20px; border-radius: 4px; }
 QMenu::item:selected { background: #1f6feb; }
@@ -207,7 +213,30 @@ void DashboardWindow::buildUi()
     root->addWidget(m_lang);
 
     // Top repos
-    root->addLayout(sectionHeader(tr("热门仓库"), makeLabel("muted", this, tr("按 Star 排序 · 点击打开")), this));
+    m_sortByRecent = (QSettings().value("ui/repoSort", "stars").toString() == "recent");
+    auto *repoHeader = new QHBoxLayout;
+    repoHeader->setContentsMargins(0, 4, 0, 0);
+    repoHeader->setSpacing(6);
+    m_repoTitle = makeLabel("section", this, m_sortByRecent ? tr("最近活跃") : tr("热门仓库"));
+    repoHeader->addWidget(m_repoTitle);
+    repoHeader->addStretch();
+
+    auto makeSortBtn = [this](const QString &text, bool recent) {
+        auto *btn = new QToolButton(this);
+        btn->setObjectName("sortBtn");
+        btn->setText(text);
+        btn->setCheckable(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setChecked(m_sortByRecent == recent);
+        connect(btn, &QToolButton::clicked, this, [this, recent] { setRepoSort(recent); });
+        return btn;
+    };
+    m_sortStarBtn = makeSortBtn(tr("按 Star"), false);
+    m_sortRecentBtn = makeSortBtn(tr("最新活跃"), true);
+    repoHeader->addWidget(m_sortStarBtn);
+    repoHeader->addWidget(m_sortRecentBtn);
+    root->addLayout(repoHeader);
+
     m_repoBox = new QVBoxLayout;
     m_repoBox->setSpacing(0);
     root->addLayout(m_repoBox);
@@ -326,6 +355,51 @@ void DashboardWindow::setStatus(const QString &text, bool error)
     m_status->setText(text);
 }
 
+void DashboardWindow::setRepoSort(bool byRecent)
+{
+    m_sortByRecent = byRecent;
+    QSettings().setValue("ui/repoSort", byRecent ? "recent" : "stars");
+    m_sortStarBtn->setChecked(!byRecent);
+    m_sortRecentBtn->setChecked(byRecent);
+    m_repoTitle->setText(byRecent ? tr("最近活跃") : tr("热门仓库"));
+    if (m_hasData) {
+        rebuildRepoList();
+        QTimer::singleShot(0, this, &DashboardWindow::fitHeight);
+    }
+}
+
+void DashboardWindow::rebuildRepoList()
+{
+    while (QLayoutItem *item = m_repoBox->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+    QVector<RepoInfo> list;
+    list.reserve(m_repos.size());
+    for (const RepoInfo &r : m_repos) {
+        if (!r.isFork)
+            list.append(r);
+    }
+    if (m_sortByRecent) {
+        std::stable_sort(list.begin(), list.end(), [](const RepoInfo &a, const RepoInfo &b) {
+            if (a.activeAt() != b.activeAt())
+                return a.activeAt() > b.activeAt();
+            return a.stars > b.stars;
+        });
+    } else {
+        std::stable_sort(list.begin(), list.end(), [](const RepoInfo &a, const RepoInfo &b) {
+            if (a.stars != b.stars)
+                return a.stars > b.stars;
+            return a.activeAt() > b.activeAt();
+        });
+    }
+    const int limit = std::min<int>(5, list.size());
+    for (int i = 0; i < limit; ++i)
+        m_repoBox->addWidget(new RepoItem(list[i], m_sortByRecent, this));
+    if (limit == 0)
+        m_repoBox->addWidget(makeLabel("muted", this, tr("暂无仓库")));
+}
+
 void DashboardWindow::onData(const GitHubData &d)
 {
     m_hasData = true;
@@ -381,20 +455,8 @@ void DashboardWindow::onData(const GitHubData &d)
     m_lang->setSlices(slices);
 
     // Top repos
-    while (QLayoutItem *item = m_repoBox->takeAt(0)) {
-        delete item->widget();
-        delete item;
-    }
-    int shown = 0;
-    for (const RepoInfo &r : d.repos) {
-        if (r.isFork)
-            continue;
-        m_repoBox->addWidget(new RepoItem(r, this));
-        if (++shown == 5)
-            break;
-    }
-    if (shown == 0)
-        m_repoBox->addWidget(makeLabel("muted", this, tr("暂无仓库")));
+    m_repos = d.repos;
+    rebuildRepoList();
 
     setStatus(tr("更新于 %1  ·  每 %2 分钟自动刷新  ·  右键查看更多选项")
                   .arg(QTime::currentTime().toString("HH:mm:ss")).arg(kRefreshMinutes));

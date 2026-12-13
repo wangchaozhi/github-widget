@@ -89,7 +89,7 @@ private:
 class RepoItem : public QWidget {
     Q_OBJECT
 public:
-    explicit RepoItem(const RepoInfo &repo, QWidget *parent = nullptr);
+    explicit RepoItem(const RepoInfo &repo, bool showActiveTime = false, QWidget *parent = nullptr);
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -100,5 +100,6 @@ protected:
 
 private:
     RepoInfo m_repo;
+    bool m_showActiveTime = false;
     bool m_hover = false;
 };

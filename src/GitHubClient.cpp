@@ -17,7 +17,7 @@ const char *kRepoFields = R"(
     totalCount
     pageInfo { hasNextPage endCursor }
     nodes {
-      name url stargazerCount forkCount isPrivate isFork isArchived updatedAt
+      name url stargazerCount forkCount isPrivate isFork isArchived updatedAt pushedAt
       primaryLanguage { name color }
     })";
 
@@ -199,6 +199,7 @@ void GitHubClient::appendRepos(const QJsonObject &conn)
         r.isFork = n["isFork"].toBool();
         r.isArchived = n["isArchived"].toBool();
         r.updatedAt = QDateTime::fromString(n["updatedAt"].toString(), Qt::ISODate);
+        r.pushedAt = QDateTime::fromString(n["pushedAt"].toString(), Qt::ISODate);
         const QJsonObject lang = n["primaryLanguage"].toObject();
         r.language = lang["name"].toString();
         r.languageColor = QColor(lang["color"].toString("#8b949e"));

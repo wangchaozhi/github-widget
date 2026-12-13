@@ -40,6 +40,8 @@ private:
     void promptForToken();
     void fitHeight();
     void setStatus(const QString &text, bool error = false);
+    void setRepoSort(bool byRecent);
+    void rebuildRepoList();
 
     void onData(const GitHubData &d);
     void onAvatar(const QPixmap &pm);
@@ -48,6 +50,8 @@ private:
     GitHubClient m_client;
     QTimer m_autoRefresh;
     bool m_hasData = false;
+    bool m_sortByRecent = false;
+    QVector<RepoInfo> m_repos;
     QString m_profileUrl;
     QString m_snapshotPath;
 
@@ -63,6 +67,9 @@ private:
     HeatmapWidget *m_heat = nullptr;
     QLabel *m_activity = nullptr;
     LanguageBar *m_lang = nullptr;
+    QLabel *m_repoTitle = nullptr;
+    QToolButton *m_sortStarBtn = nullptr;
+    QToolButton *m_sortRecentBtn = nullptr;
     QVBoxLayout *m_repoBox = nullptr;
     QLabel *m_status = nullptr;
 

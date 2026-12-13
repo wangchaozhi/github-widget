@@ -21,6 +21,9 @@ struct RepoInfo {
     bool isFork = false;
     bool isArchived = false;
     QDateTime updatedAt;
+    QDateTime pushedAt;
+
+    QDateTime activeAt() const { return pushedAt.isValid() ? pushedAt : updatedAt; }
 };
 
 struct ContributionDay {

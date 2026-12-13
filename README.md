@@ -9,7 +9,7 @@ A frameless desktop widget that shows your GitHub stats at a glance.
 - Contribution heatmap for the past year (hover a cell to see the date and count), current and longest streak, most active day
 - Commit / PR / Issue / Code Review counts
 - Language distribution (by primary language of non-fork repos)
-- Top 5 repos by stars; click a row to open it in the browser
+- Top 5 repos with toggle between **Stars** and **Most Recently Active** (shows relative push time); click a row to open it in the browser
 - Refreshes automatically every 10 minutes; drag anywhere to move; remembers its position; optional always-on-top; menu bar icon
 
 ## Token

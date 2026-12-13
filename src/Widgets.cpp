@@ -19,6 +19,25 @@ QFont pixelFont(const QFont &base, int px, bool bold = false)
     return f;
 }
 QString fmtNum(qint64 n) { return QLocale(QLocale::English).toString(n); }
+
+QString fmtRelativeTime(const QDateTime &dt)
+{
+    if (!dt.isValid())
+        return QStringLiteral("—");
+    const qint64 secs = std::max<qint64>(0, dt.secsTo(QDateTime::currentDateTimeUtc()));
+    if (secs < 60)
+        return QStringLiteral("刚刚");
+    if (secs < 3600)
+        return QStringLiteral("%1分钟前").arg(secs / 60);
+    if (secs < 86400)
+        return QStringLiteral("%1小时前").arg(secs / 3600);
+    const qint64 days = secs / 86400;
+    if (days < 30)
+        return QStringLiteral("%1天前").arg(days);
+    if (days < 365)
+        return QStringLiteral("%1个月前").arg(days / 30);
+    return QStringLiteral("%1年前").arg(days / 365);
+}
 } // namespace
 
 // ───────────────────────────── StatCard ─────────────────────────────
@@ -298,11 +317,15 @@ void LanguageBar::paintEvent(QPaintEvent *)
 
 // ───────────────────────────── RepoItem ─────────────────────────────
 
-RepoItem::RepoItem(const RepoInfo &repo, QWidget *parent) : QWidget(parent), m_repo(repo)
+RepoItem::RepoItem(const RepoInfo &repo, bool showActiveTime, QWidget *parent)
+    : QWidget(parent), m_repo(repo), m_showActiveTime(showActiveTime)
 {
     setFixedHeight(34);
     setCursor(Qt::PointingHandCursor);
-    setToolTip(repo.url);
+    const QDateTime act = repo.activeAt().toLocalTime();
+    setToolTip(act.isValid()
+                   ? QStringLiteral("%1\n最近活跃：%2").arg(repo.url, act.toString("yyyy-MM-dd HH:mm"))
+                   : repo.url);
 }
 
 void RepoItem::paintEvent(QPaintEvent *)
@@ -319,17 +342,18 @@ void RepoItem::paintEvent(QPaintEvent *)
     const QFontMetrics sfm(small);
     const int h = height();
 
-    // Right side: language · ★ stars · forks
+    // Right side: language · ★ stars · (relative time or forks)
     const QString stars = QStringLiteral("★ %1").arg(fmtNum(m_repo.stars));
-    const QString forks = QStringLiteral("⑂ %1").arg(fmtNum(m_repo.forks));
-    const int forksW = sfm.horizontalAdvance(forks);
+    const QString tail = m_showActiveTime ? fmtRelativeTime(m_repo.activeAt())
+                                          : QStringLiteral("⑂ %1").arg(fmtNum(m_repo.forks));
+    const int tailW = sfm.horizontalAdvance(tail);
     const int starsW = sfm.horizontalAdvance(stars);
     const int langW = m_repo.language.isEmpty() ? 0 : sfm.horizontalAdvance(m_repo.language) + 14;
 
-    int x = width() - 8 - forksW;
+    int x = width() - 8 - tailW;
     p.setFont(small);
     p.setPen(Theme::Muted);
-    p.drawText(QRect(x, 0, forksW, h), Qt::AlignVCenter, forks);
+    p.drawText(QRect(x, 0, tailW, h), Qt::AlignVCenter, tail);
     x -= 12 + starsW;
     p.setPen(QColor("#e3b341"));
     p.drawText(QRect(x, 0, starsW, h), Qt::AlignVCenter, stars);
